@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: task-planner
+  datasource:
+    # SQLite applica le foreign key (e l'on delete cascade delle note) solo se richiesto a ogni connessione.
+    url: jdbc:sqlite:${planner.db-path}?foreign_keys=true
+    hikari:
+      # SQLite ammette un solo scrittore alla volta: con una connessione le richieste si mettono in coda.
+      maximum-pool-size: 1
+  jpa:
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    hibernate:
+      # Lo schema lo crea Flyway (db/migration); Hibernate controlla solo che le entità combacino.
+      ddl-auto: validate
+    # Le entità restano dentro le transazioni del servizio: ai controller arrivano solo record.
+    open-in-view: false
+  servlet:
+    multipart:
+      # Il default di 1MB è poco per un export completo del gestionale.
+      max-file-size: 20MB
+      max-request-size: 20MB
+server:
+  # Raggiungibile solo da questo computer: non c'è login.
+  address: 127.0.0.1
+  port: 8080
+planner:
+  # Relativo alla cartella di avvio: ./mvnw spring-boot:run si lancia da backend/, il database
+  # sta in data/ alla radice del repository, lo stesso file montato dal container.
+  db-path: ../data/planner.db
