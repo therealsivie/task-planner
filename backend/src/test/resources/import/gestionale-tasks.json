@@ -1,0 +1,57 @@
+[
+  {
+    "id": 22867,
+    "title": "Aggiornare la pagina dei contatti",
+    "description": "## Contesto\n\nIl cliente chiede di **aggiornare** i recapiti.",
+    "descriptionType": "markdown",
+    "project": {
+      "id": 412,
+      "name": "Demo",
+      "customer": { "id": 77, "name": "Cliente Demo S.R.L." },
+      "description": null,
+      "quotations": []
+    },
+    "priority": "low",
+    "assignedTo": [
+      { "id": 3, "email": "sviluppatore@example.com", "shownName": "Sviluppatore Demo" }
+    ],
+    "estimate": null,
+    "status": "doing",
+    "deadLine": null,
+    "type": "maintenance",
+    "billable": true,
+    "createdBy": { "id": 9, "email": "referente@example.com", "shownName": "Referente Demo" },
+    "visibleByCustomer": true,
+    "attachments": [],
+    "completedAt": null,
+    "statusChangedAt": "2026-09-29T09:12:44+02:00",
+    "createdAt": "2026-09-28T16:03:10+02:00",
+    "updatedAt": "2026-09-29T09:12:44+02:00",
+    "time": null,
+    "notes": [],
+    "parent": null,
+    "children": [],
+    "url": "https://gestionale.example.com/project/demo/tasks/aggiornare-la-pagina-dei-contatti"
+  },
+  {
+    "id": 22868,
+    "title": "Analisi della nuova area riservata",
+    "project": null,
+    "status": "todo",
+    "url": "https://gestionale.example.com/project/demo/tasks/analisi-della-nuova-area-riservata"
+  },
+  {
+    "id": 22869,
+    "title": "Correggere il footer",
+    "project": { "id": 412, "name": "Demo" },
+    "status": "done",
+    "url": "https://gestionale.example.com/project/demo/tasks/correggere-il-footer"
+  },
+  {
+    "id": 22870,
+    "title": "Vecchia richiesta annullata",
+    "project": { "id": 412, "name": "Demo" },
+    "status": "canceled",
+    "url": "https://gestionale.example.com/project/demo/tasks/vecchia-richiesta-annullata"
+  }
+]
