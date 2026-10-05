@@ -1,0 +1,42 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-page: #f5f6f8;
+  --color-surface: #ffffff;
+  --color-line: #d9dde3;
+  --color-ink: #1f2933;
+  --color-muted: #6b7682;
+  --color-accent: #2563eb;
+  --color-today: #eef4ff;
+  --color-ok: #15803d;
+  --color-ok-soft: #dcfce7;
+  --color-error: #b91c1c;
+  --color-error-soft: #fee2e2;
+  --color-todo: #9ca3af;
+  --color-doing: #f59e0b;
+  --color-done: #16a34a;
+  --color-overdue: #fff7ed;
+  --color-overdue-line: #fdba74;
+  --color-badge: #e0e7ff;
+  --color-badge-ink: #3730a3;
+}
+
+@layer base {
+  body {
+    @apply bg-page text-ink;
+  }
+
+  a {
+    @apply text-accent;
+  }
+
+  input,
+  textarea,
+  button {
+    @apply rounded-md border border-line bg-surface px-2.5 py-1.5;
+  }
+
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
+}
