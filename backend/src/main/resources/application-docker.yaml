@@ -1,0 +1,6 @@
+# Dentro il container si ascolta su tutte le interfacce: l'esposizione resta limitata
+# a 127.0.0.1 dal port mapping di compose.yaml.
+server:
+  address: 0.0.0.0
+planner:
+  db-path: /data/planner.db
