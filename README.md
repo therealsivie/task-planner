@@ -61,6 +61,7 @@ task-planner/
 ├─ frontend/                        Vue 3, TypeScript, Vite, Tailwind v4, Vue Router
 │  ├─ Dockerfile                    build con Node, immagine finale nginx non root
 │  ├─ nginx.conf                    file statici, cache degli asset, proxy di /api verso il backend
+│  ├─ .npmrc                        tiene lo store di pnpm in frontend/.pnpm-store (nel .gitignore)
 │  ├─ vite.config.ts                in sviluppo inoltra /api a 127.0.0.1:8080
 │  └─ src/
 │     ├─ api/                       types.ts (specchio dei record Java) e client.ts (una funzione per endpoint)
@@ -188,7 +189,7 @@ Servono Java 21 e Node 22 o successivo; Maven no, c'è il wrapper `./mvnw` che l
 primo uso.
 
 ```bash
-brew install openjdk@21 node
+brew install openjdk@21 node pnpm
 ```
 
 **Ferma prima il container** (`docker compose down`): usa la stessa porta 8080 e lo stesso file
@@ -204,8 +205,8 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21   # fish: set -x JAVA_HOME /opt/ho
 ```bash
 # 2. frontend: Vite su localhost:5173, con le chiamate /api inoltrate al backend
 cd frontend
-npm install        # solo la prima volta o dopo un cambio di dipendenze
-npm run dev
+pnpm install       # solo la prima volta o dopo un cambio di dipendenze
+pnpm dev
 ```
 
 Apri <http://localhost:5173>: le modifiche ai file sotto `frontend/src` si vedono subito, senza
@@ -222,10 +223,10 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21
 
 ```bash
 cd frontend
-npm run test:unit -- --run
-npm run type-check
-npm run lint
-npm run build
+pnpm test:unit --run
+pnpm type-check
+pnpm lint
+pnpm build
 ```
 
 I test del backend usano un database SQLite temporaneo e un orologio fisso (venerdì 2 ottobre 2026);
