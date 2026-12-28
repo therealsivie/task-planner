@@ -49,8 +49,13 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-          cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
+      # frontend/.npmrc tiene lo store di pnpm in frontend/.pnpm-store, dove la cache di
+      # setup-node non lo cerca: la cache è dichiarata qui.
+      - uses: actions/cache@v4
+        with:
+          path: frontend/.pnpm-store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
       # Senza --fix: in CI il lint deve fallire, non correggere.
       - name: Lint
@@ -85,8 +90,13 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-          cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
+      # frontend/.npmrc tiene lo store di pnpm in frontend/.pnpm-store, dove la cache di
+      # setup-node non lo cerca: la cache è dichiarata qui.
+      - uses: actions/cache@v4
+        with:
+          path: frontend/.pnpm-store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
