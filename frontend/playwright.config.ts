@@ -34,9 +34,11 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1440, height: 900 },
-        launchOptions: process.env.CHROMIUM_PATH
-          ? { executablePath: process.env.CHROMIUM_PATH }
-          : {},
+        // LANG: i campi data del browser in formato italiano, come l'interfaccia.
+        launchOptions: {
+          env: { ...process.env, LANG: 'it_IT.UTF-8', LANGUAGE: 'it' },
+          ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+        },
       },
     },
   ],

@@ -6,7 +6,9 @@
     "vitest.config.*",
     "cypress.config.*",
     "playwright.config.*",
+    "playwright.docs.config.*",
     "e2e/**/*",
+    "docs-screenshots/**/*",
     "eslint.config.*"
   ],
   "compilerOptions": {
