@@ -1,4 +1,6 @@
-FROM eclipse-temurin:21-jdk AS build
+# La build gira sulla piattaforma della macchina che compila: il risultato (jar o file statici)
+# è lo stesso per amd64 e arm64, quindi solo l'immagine finale cambia per architettura.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk AS build
 WORKDIR /src
 COPY .mvn .mvn
 COPY mvnw pom.xml ./

@@ -1,7 +1,7 @@
 services:
   frontend:
     build: ./frontend
-    image: task-planner-frontend
+    image: ghcr.io/therealsivie/task-planner-frontend:latest
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -10,7 +10,7 @@ services:
 
   backend:
     build: ./backend
-    image: task-planner-backend
+    image: ghcr.io/therealsivie/task-planner-backend:latest
     # Nessuna porta pubblicata: lo raggiunge solo nginx, sulla rete interna di compose.
     volumes:
       - ./data:/data
