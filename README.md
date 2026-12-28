@@ -1,362 +1,102 @@
 # Task planner
 
-Planning personale dei task: vista settimanale (lunedì–venerdì più i non schedulati) con drag & drop,
-vista giornaliera raggruppata per stato, note di avanzamento e import dei task da un file JSON o CSV.
-Gira solo in locale, senza login.
+**English** · [Italiano](README.it.md)
 
-## Come funziona
+[![CI](https://github.com/therealsivie/task-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/therealsivie/task-planner/actions/workflows/ci.yml)
+![Java 21](https://img.shields.io/badge/Java-21-orange)
+![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6db33f)
+![Vue 3](https://img.shields.io/badge/Vue.js-3-42b883)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6)
 
-```
-browser ──► localhost:8080 ──► nginx (container frontend)
-                                 ├─ /assets/*, /week, /tasks/5, ...  → file della SPA (index.html)
-                                 └─ /api/*  ──► Spring Boot (container backend) ──► data/planner.db
-```
+A self-hosted weekly planner for personal tasks: drag tasks onto the days of the week, move them
+through *to do → in progress → done*, keep progress notes, and import tasks exported from other tools
+as JSON or CSV. It runs on your own machine with one command and stores everything in a single SQLite
+file.
 
-- **Frontend:** una single page application Vue. nginx serve solo file statici; ogni URL che non è un
-  file (`/week`, `/tasks/5`) riceve `index.html` e lo risolve il router di Vue nel browser.
-- **Backend:** un'API REST JSON sotto `/api`, senza HTML. Tutta la logica sta qui: il frontend chiede i
-  dati, li mostra e, dopo ogni modifica, li rilegge. "Oggi" lo decide il server, non il browser.
-- **Proxy:** browser, SPA e API stanno sulla stessa origine (`localhost:8080`), quindi non serve CORS.
-  In sviluppo fa lo stesso lavoro il proxy di Vite su `localhost:5173`.
-- **Database:** un file SQLite montato nel container del backend. Lo schema lo crea e aggiorna Flyway.
+![Dragging a task onto Wednesday, then advancing its status](docs/drag-and-drop.gif)
 
-### Il modello
+## Features
 
-Un **task** ha titolo, progetto (testo libero), giorno, stato e una lista di **note di avanzamento**.
-Se arriva da un import ha anche `externalId` (per non importarlo due volte) e il link all'originale.
+- **Week view** (Monday to Friday plus unscheduled tasks) with drag & drop between days.
+- **Day view** grouped by status, with one-click status changes.
+- **Overdue tasks** highlighted, and moved to today one by one or all at once.
+- **Progress notes** on every task, the latest one shown on the card.
+- **Import from JSON or CSV**, idempotent: tasks already imported are skipped, closed ones excluded,
+  and each invalid row is reported with its position in the file.
 
-Gli stati sono `NON_SCHEDULATO`, `DA_FARE`, `IN_LAVORAZIONE` e `FATTO`. Un task è `NON_SCHEDULATO`
-se e solo se non ha un giorno: la regola la garantisce l'entità `Task`, che non espone setter per
-giorno e stato ma solo metodi come `scheduleOn()`, `unschedule()` e `advanceStatus()`.
-
-Un task è **scaduto** se ha un giorno passato e non è `FATTO`. La vista Settimana mostra solo lunedì–
-venerdì: di sabato e domenica si apre la settimana successiva, e gli scaduti si spostano a lunedì.
-
-## Struttura del repository
-
-```
-task-planner/
-├─ backend/                         Spring Boot 3.5, Java 21, Maven (wrapper ./mvnw)
-│  ├─ Dockerfile                    build con JDK, immagine finale con solo JRE e utente non root
-│  └─ src/main/
-│     ├─ java/it/sivieri/taskplanner/
-│     │  ├─ task/                   il cuore dell'app
-│     │  │  ├─ Task, ProgressNote, TaskStatus     entità JPA e regole di dominio
-│     │  │  ├─ TaskRepository                     Spring Data JPA
-│     │  │  ├─ TaskService                        casi d'uso: crea, pianifica, avanza, scaduti, ...
-│     │  │  ├─ PlanningController                 /api/week, /api/day, /api/overdue, /api/projects
-│     │  │  ├─ TaskController                     /api/tasks/**
-│     │  │  ├─ WeekView, DayView, TaskCard, ...   record JSON restituiti dall'API
-│     │  │  ├─ Workdays                           calendario lunedì–venerdì
-│     │  │  └─ *Converter                         come date e istanti finiscono nelle colonne SQLite
-│     │  ├─ importer/               import dei task da JSON o CSV (POST /api/imports)
-│     │  ├─ web/
-│     │  │  ├─ OriginCheckFilter    accetta solo Host localhost/127.0.0.1 e Origin coerente
-│     │  │  └─ ApiExceptionHandler  trasforma le eccezioni in errori ProblemDetail (RFC 9457)
-│     │  └─ config/                 Clock iniettabile (i test fissano la data) e cartella del DB
-│     └─ resources/
-│        ├─ application.yaml        configurazione di sviluppo (127.0.0.1, ../data/planner.db)
-│        ├─ application-docker.yaml override per il container (0.0.0.0, /data/planner.db)
-│        └─ db/migration/           migrazioni Flyway (V1__init.sql, ...)
-├─ frontend/                        Vue 3, TypeScript, Vite, Tailwind v4, Vue Router
-│  ├─ Dockerfile                    build con Node, immagine finale nginx non root
-│  ├─ nginx.conf                    file statici, cache degli asset, proxy di /api verso il backend
-│  ├─ .npmrc                        tiene lo store di pnpm in frontend/.pnpm-store (nel .gitignore)
-│  ├─ vite.config.ts                in sviluppo inoltra /api a 127.0.0.1:8080
-│  └─ src/
-│     ├─ api/                       types.ts (specchio dei record Java) e client.ts (una funzione per endpoint)
-│     ├─ composables/               logica riusabile: caricamento dati, azioni della board, notifiche
-│     ├─ components/                card del task, pannello scaduti, form di creazione, menu, notifiche
-│     ├─ views/                     una per pagina: settimana, giorno, dettaglio task, import, 404
-│     ├─ utils/                     date ISO in formato italiano, etichette degli stati
-│     └─ router.ts                  rotte /week, /day, /tasks/:id, /import
-├─ data/                            planner.db, creato al primo avvio (nel .gitignore)
-└─ compose.yaml                     i due container, solo la porta 127.0.0.1:8080 pubblicata
-```
-
-I test stanno accanto al codice che verificano: `backend/src/test/java` con la stessa struttura dei
-package, `__tests__/` dentro ogni cartella del frontend.
-
-## API
-
-Le date viaggiano come stringhe ISO (`2026-10-05`), gli stati con il loro nome (`DA_FARE`). Gli errori
-sono `ProblemDetail` JSON con un campo `detail` leggibile, che il frontend mostra nelle notifiche.
-
-| Metodo e percorso | Cosa fa |
+| Week | Day |
 |---|---|
-| `GET /api/week?date=` | la settimana che contiene `date` (default: oggi), con i non schedulati |
-| `GET /api/day?date=` | i task di un giorno raggruppati per stato |
-| `GET /api/overdue` | i task scaduti |
-| `GET /api/projects` | i nomi di progetto già usati, per l'autocompletamento |
-| `POST /api/overdue/move` | sposta a oggi (lunedì nel weekend) uno scaduto, se il corpo ha `id`, o tutti |
-| `GET /api/tasks/{id}` | dettaglio con tutte le note |
-| `POST /api/tasks` | crea un task |
-| `PATCH /api/tasks/{id}` | cambia titolo e progetto |
-| `DELETE /api/tasks/{id}` | elimina il task e le sue note |
-| `PUT /api/tasks/{id}/day` | pianifica su un giorno (`null` = non schedulato) |
-| `POST /api/tasks/{id}/advance` | stato successivo: da fare → in lavorazione → fatto → da fare |
-| `POST /api/tasks/{id}/notes` | aggiunge una nota di avanzamento |
-| `POST /api/imports` | import dei task da JSON o CSV (multipart, campo `file`; CSV se il nome finisce in `.csv`) |
+| ![Week view](docs/week-view.png) | ![Day view](docs/day-view.png) |
 
-## Avvio con Docker (uso quotidiano)
+The interface is in Italian.
 
-### 1. Prerequisiti, una volta sola
+## Tech stack
 
-1. Installa Docker Desktop: <https://www.docker.com/products/docker-desktop/>, oppure
-   `brew install --cask docker`.
-2. Apri Docker Desktop e aspetta che l'icona della balena nella barra dei menu smetta di animarsi
-   (motore avviato).
-3. Consigliato: in Docker Desktop → *Settings* → *General* attiva **Start Docker Desktop when you sign
-   in to your computer**. Così il planner è disponibile a ogni accensione del Mac senza fare nulla.
-4. Controlla da terminale che il comando `docker` funzioni:
+| | |
+|---|---|
+| **Backend** | Java 21, Spring Boot 3.5 (Web, Data JPA), Hibernate, SQLite, Flyway, Maven |
+| **Frontend** | Vue.js (Vue 3) with `<script setup>`, TypeScript, Vite, Tailwind CSS 4, Vue Router |
+| **Tests** | JUnit 5 and Spring Boot Test, Vitest and Vue Test Utils, Playwright end-to-end |
+| **Delivery** | Docker (multi-stage, non-root images), Docker Compose, nginx, GitHub Actions, ghcr.io |
 
-   ```bash
-   docker compose version
-   ```
+## Architecture
 
-   Se risponde `command not found`, Docker Desktop non ha aggiunto i suoi comandi al `PATH`:
-   aggiungi `$HOME/.docker/bin` al `PATH` della tua shell (per fish:
-   `fish_add_path $HOME/.docker/bin`; per zsh/bash: `export PATH="$HOME/.docker/bin:$PATH"` in
-   `~/.zshrc`), poi apri un nuovo terminale.
+```
+browser ──► localhost:8080 ──► nginx (frontend container)
+                                 ├─ static files of the Vue SPA
+                                 └─ /api/*  ──► Spring Boot (backend container) ──► data/planner.db
+```
 
-Java, Maven e Node non servono: tutto viene compilato dentro i container.
+- **REST API, no server-side HTML.** All business logic lives in the backend; the SPA loads data,
+  renders it and reloads after each change. "Today" is decided by the server through an injectable
+  `Clock`, so tests run on a fixed date.
+- **Domain rules in the entity.** `Task` has no setters for day and status, only methods such as
+  `scheduleOn()`, `unschedule()` and `advanceStatus()`: an unscheduled task can never have a day.
+- **Readable errors.** Exceptions become RFC 9457 `ProblemDetail` responses whose `detail` the
+  frontend shows as a notification.
+- **Safe without a login.** Only port `127.0.0.1:8080` is published, the backend has no public port,
+  and a filter rejects unknown `Host` headers (DNS rebinding) and cross-origin writes (CSRF).
+- **Schema migrations** with Flyway; Hibernate only validates the mapping.
 
-### 2. Primo avvio
+## Quick start
 
-Dalla cartella del progetto (quella che contiene `compose.yaml`):
+Requires Docker.
 
 ```bash
+git clone https://github.com/therealsivie/task-planner.git
 cd task-planner
-docker compose up -d --build
+docker compose up -d
 ```
 
-- `--build` costruisce le due immagini: la prima volta scarica Java, Node e le dipendenze e può
-  metterci qualche minuto; le volte successive è molto più veloce.
-- `-d` lascia i container in background: puoi chiudere il terminale.
-- Al primo avvio viene creata la cartella `data/` con il database `data/planner.db`.
+Open <http://localhost:8080>. Compose pulls the images published by CI on `ghcr.io` (amd64 and
+arm64) and builds them locally only if it cannot find them. The database is created in
+`data/planner.db`; `docker compose down` stops the app without touching your data.
 
-Se arrivi dalla versione a un solo container (servizio `planner`), la prima volta aggiungi
-`--remove-orphans`, così il vecchio container libera la porta 8080:
+## Development and tests
 
 ```bash
-docker compose up -d --build --remove-orphans
+# backend: API on 127.0.0.1:8080
+cd backend && ./mvnw spring-boot:run
+
+# frontend: Vite on localhost:5173, /api proxied to the backend
+cd frontend && pnpm install && pnpm dev
 ```
 
-Controlla che sia partito:
+| Suite | Command | What it covers |
+|---|---|---|
+| Backend | `./mvnw verify` | domain rules, services, REST controllers and import on a temporary SQLite database |
+| Frontend unit | `pnpm test:unit --run` | components, composables, API client, date utilities |
+| End-to-end | `pnpm test:e2e` | creation, drag & drop, status, notes, rename and delete, CSV import in a real browser |
+| Static checks | `pnpm lint`, `pnpm type-check` | oxlint, ESLint, vue-tsc |
 
-```bash
-docker compose ps
-```
+The end-to-end tests start the real backend jar on a throwaway database and the production build of
+the frontend, on ports that do not clash with a running planner. Every push runs all of the above on
+GitHub Actions; pushes to `main` then publish the Docker images.
 
-`frontend` e `backend` devono risultare `Up`. Poi apri <http://localhost:8080>: si apre la vista
-Settimana.
+The screenshots and the GIF above are generated by `pnpm docs:screenshots`, which seeds a fresh
+database with demo data.
 
-Apri l'app solo da <http://localhost:8080> o <http://127.0.0.1:8080>: altri nomi host vengono rifiutati
-(403), per evitare che un sito esterno che punta a 127.0.0.1 possa leggere i tuoi task. L'app non è
-raggiungibile da altri computer della rete, e il backend non pubblica porte: lo raggiunge solo nginx.
+## Documentation
 
-### 3. Uso di tutti i giorni
-
-I container hanno `restart: unless-stopped`: ripartono da soli quando parte Docker Desktop, finché
-non li fermi tu con `docker compose down`. Comandi utili, sempre dalla cartella del progetto:
-
-| Cosa | Comando |
-|---|---|
-| Stato | `docker compose ps` |
-| Log (Ctrl+C per uscire) | `docker compose logs -f` |
-| Log del solo backend | `docker compose logs -f backend` |
-| Fermare | `docker compose down` |
-| Riavviare dopo averlo fermato | `docker compose up -d` |
-| Aggiornare dopo una modifica al codice | `docker compose up -d --build` |
-
-`docker compose down` ferma e rimuove i container, ma **non** cancella i dati: il database sta in
-`data/planner.db`, fuori dai container.
-
-### 4. Se qualcosa non va
-
-- **`Cannot connect to the Docker daemon`**: Docker Desktop non è avviato. Aprilo e riprova.
-- **`port is already allocated` / `address already in use`**: la porta 8080 è occupata, spesso da un
-  `./mvnw spring-boot:run` rimasto aperto o dal vecchio container `planner`. Trova il processo con
-  `lsof -i :8080`, chiudilo (o lancia `docker compose up -d --remove-orphans`) e riprova.
-- **"Il server non risponde" subito dopo l'avvio**: la pagina è già servita da nginx, ma Spring
-  impiega qualche secondo a partire; guarda `docker compose logs -f backend` finché compare
-  `Started PlannerApplication`, poi ricarica.
-- **Errore 403**: stai usando un indirizzo diverso da `localhost` o `127.0.0.1`.
-
-## Avvio in sviluppo (senza Docker)
-
-Servono Java 21 e Node 22 o successivo; Maven no, c'è il wrapper `./mvnw` che lo scarica da solo al
-primo uso.
-
-```bash
-brew install openjdk@21 node pnpm
-```
-
-**Ferma prima il container** (`docker compose down`): usa la stessa porta 8080 e lo stesso file
-SQLite (vedi Database). Poi, in due terminali:
-
-```bash
-# 1. backend: API su 127.0.0.1:8080
-cd backend
-export JAVA_HOME=/opt/homebrew/opt/openjdk@21   # fish: set -x JAVA_HOME /opt/homebrew/opt/openjdk@21
-./mvnw spring-boot:run
-```
-
-```bash
-# 2. frontend: Vite su localhost:5173, con le chiamate /api inoltrate al backend
-cd frontend
-pnpm install       # solo la prima volta o dopo un cambio di dipendenze
-pnpm dev
-```
-
-Apri <http://localhost:5173>: le modifiche ai file sotto `frontend/src` si vedono subito, senza
-ricaricare. Ctrl+C in ciascun terminale per fermare. Il backend va lanciato da `backend/`, perché il
-database è il percorso relativo `../data/planner.db`: lo stesso file del container.
-
-## Test
-
-```bash
-cd backend
-export JAVA_HOME=/opt/homebrew/opt/openjdk@21
-./mvnw verify
-```
-
-```bash
-cd frontend
-pnpm test:unit --run
-pnpm type-check
-pnpm lint
-pnpm build
-```
-
-I test del backend usano un database SQLite temporaneo e un orologio fisso (venerdì 2 ottobre 2026);
-quelli del frontend girano con il fuso `Europe/Rome`. Nessuno tocca i tuoi dati o dipende dal giorno
-in cui gira.
-
-## Database
-
-Il database è il file `data/planner.db` nella cartella del progetto, creato al primo avvio.
-`data/` è nel `.gitignore`.
-
-- **Backup:** con l'app ferma (`docker compose down`) copia `data/planner.db`.
-- **Ripristino:** con l'app ferma rimetti il file al suo posto e riavvia.
-- **Accesso concorrente:** SQLite è pensato per un solo processo che scrive. Non tenere aperti insieme
-  il container e `./mvnw spring-boot:run`, e non modificare il file con altri strumenti mentre l'app è
-  avviata.
-
-Lo schema è gestito da Flyway (`backend/src/main/resources/db/migration`): le migrazioni si applicano
-da sole all'avvio.
-
-## Import da JSON o CSV
-
-Pagina **Importa**: carica un file `.json` o `.csv` con i task da aggiungere al planner. Serve a portare dentro
-in un colpo solo i task che arrivano da un altro strumento, senza ricrearli a mano.
-
-### Formato JSON
-
-Il file contiene un **array di task** oppure un **singolo task** (un oggetto, senza parentesi quadre).
-Di ogni task vengono letti solo questi campi:
-
-| Campo | Tipo | Obbligatorio | Uso nel planner |
-|---|---|---|---|
-| `id` | numero o stringa | sì | identifica il task per non importarlo due volte. Max 64 caratteri |
-| `title` | stringa | sì | titolo del task. Max 200 caratteri |
-| `project` | oggetto `{ "name": "…" }` oppure `null` | no | `project.name` diventa il progetto mostrato sul task |
-| `status` | stringa | no | se vale `done` o `canceled` (maiuscole o minuscole) il task non viene importato |
-| `url` | stringa | no | link al task originale, tenuto solo se inizia con `http://` o `https://` |
-
-Qualsiasi altro campo viene ignorato, quindi si può caricare un export completo senza ripulirlo prima.
-
-Esempio minimo:
-
-```json
-[
-  {
-    "id": 101,
-    "title": "Aggiornare la pagina dei contatti",
-    "project": { "name": "Sito aziendale" },
-    "status": "doing",
-    "url": "https://example.com/tasks/101"
-  },
-  {
-    "id": "102",
-    "title": "Analisi della nuova area riservata"
-  }
-]
-```
-
-Un esempio più completo, con campi in più che vengono ignorati, è in
-`backend/src/test/resources/import/gestionale-tasks.json`.
-
-### Formato CSV
-
-Gli stessi campi del JSON, uno per colonna, con queste regole:
-
-- separatore `;` (quello che usa Excel con le impostazioni italiane), codifica UTF-8;
-- la **prima riga** contiene i nomi delle colonne, almeno `id` e `title`, in qualsiasi ordine;
-- `project` contiene direttamente il nome del progetto, non un oggetto;
-- una cella vuota vale come campo assente; colonne in più, righe vuote e `;` finali vengono ignorati;
-- un valore che contiene `;` va tra virgolette: `"Analisi; seconda parte"`.
-
-I file salvati da Excel come "CSV UTF-8" vanno bene così come sono (BOM iniziale e righe Windows).
-Il formato viene scelto dall'estensione: `.csv` è letto come CSV, tutto il resto come JSON.
-
-Esempio equivalente a quello JSON:
-
-```csv
-id;title;project;status;url
-101;Aggiornare la pagina dei contatti;Sito aziendale;doing;https://example.com/tasks/101
-102;Analisi della nuova area riservata;;;
-```
-
-### Cosa succede a ogni task
-
-Le regole sono le stesse per i due formati, e un task importato da JSON viene riconosciuto anche se
-ricompare in un CSV (e viceversa).
-
-| Caso | Risultato |
-|---|---|
-| `status` `done` o `canceled` | escluso |
-| `id` già importato in passato | saltato, il task locale non viene toccato |
-| `id` ripetuto nello stesso file | vale la prima occorrenza |
-| `id` o `title` mancante, `project` che non è un oggetto, campo troppo lungo, elemento che non è un oggetto | errore sulla riga, gli altri task vengono importati |
-| JSON non valido, CSV non valido o senza le colonne `id` e `title` | nessun task importato |
-| tutti gli altri | importato come *Non schedulato* |
-
-`id` numerico e testuale sono equivalenti: `5`, `"5"` e `" 5 "` sono lo stesso task. Il file può pesare
-fino a 20MB. Al termine la pagina mostra quanti task sono stati importati, saltati ed esclusi, più
-l'elenco degli errori con la posizione nel file: `Elemento N` per il JSON (contando da 1), `Riga N`
-per il CSV (la riga del file, l'intestazione è la riga 1).
-
-## Roadmap
-
-### Fatto
-
-| Fase | Cosa |
-|---|---|
-| 1 | Prima versione: Spring MVC + Thymeleaf in un solo container, SQLite, viste Settimana e Giorno, note di avanzamento, scaduti, import da JSON |
-| 2 | Separazione in API REST JSON + SPA Vue 3/TypeScript, due container con nginx come reverse proxy. Funzionalità identiche alla fase 1 |
-| 3 | Import da CSV separato da `;`, con le stesse regole del JSON |
-
-### Possibili sviluppi
-
-Idee lasciate fuori finora, senza un ordine deciso. Il criterio resta lo stesso: l'app
-deve restare semplice da far girare e da capire.
-
-**Funzionalità**
-
-- Ordinamento manuale dei task dentro una colonna (oggi l'ordine lo decide il server).
-- Sabato e domenica nella vista Settimana, almeno come opzione.
-- Import delle note o della descrizione dei task, non solo del titolo.
-- Aggiornamento dello stato nello strumento di origine quando un task diventa `FATTO` (oggi l'import
-  va solo in un verso).
-
-**Qualità e manutenzione**
-
-- Test end-to-end nel browser (per esempio Playwright) per drag & drop e flussi principali.
-- Tipi TypeScript generati dall'API (OpenAPI) invece di tenere `frontend/src/api/types.ts` allineato
-  a mano.
-- Backup automatico di `data/planner.db`, oggi da fare a mano a container fermo.
-
-**Esplicitamente fuori:** login e multiutente. L'app resta personale e raggiungibile solo da
-localhost.
+The full documentation, in Italian, is in [README.it.md](README.it.md): API reference, JSON and CSV
+import format, daily use with Docker, troubleshooting, database backup and roadmap.
