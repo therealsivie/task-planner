@@ -1,8 +1,9 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
 /**
  * Flussi principali nel browser, contro backend e database veri.
- * Ogni test usa un titolo unico: i test condividono il database e non dipendono dall'ordine.
+ * Prima di ogni test si cancellano tutti i task: così ognuno parte da una
+ * board vuota e non dipende dall'ordine né da quante volte gira (--repeat-each).
  */
 
 function uniqueTitle(prefix: string): string {
@@ -33,7 +34,30 @@ async function createUnscheduledTask(
   await expect(page.getByRole('status')).toHaveText(/Task creato/)
 }
 
-test.beforeEach(async ({ page }) => {
+interface TaskList {
+  tasks: { id: number }[]
+}
+
+/** Cancella tutti i task visibili dalla settimana corrente e dal pannello degli scaduti. */
+async function deleteAllTasks(request: APIRequestContext): Promise<void> {
+  const week = (await (await request.get('/api/week')).json()) as {
+    days: TaskList[]
+    unscheduled: { id: number }[]
+  }
+  const overdue = (await (await request.get('/api/overdue')).json()) as TaskList
+  const ids = new Set(
+    [...week.days.flatMap((day) => day.tasks), ...week.unscheduled, ...overdue.tasks].map(
+      (task) => task.id,
+    ),
+  )
+  for (const id of ids) {
+    const response = await request.delete(`/api/tasks/${id}`)
+    expect(response.ok(), `DELETE /api/tasks/${id}`).toBe(true)
+  }
+}
+
+test.beforeEach(async ({ page, request }) => {
+  await deleteAllTasks(request)
   await page.goto('/week')
   await expect(page.getByRole('heading', { level: 1, name: /Settimana del/ })).toBeVisible()
 })
@@ -93,6 +117,9 @@ test('un task si rinomina e si elimina dal dettaglio', async ({ page }) => {
   await createUnscheduledTask(page, title)
 
   await card(unscheduledColumn(page), title).getByRole('link', { name: title }).click()
+  // Anche il form di creazione della settimana ha un campo "Titolo": prima di scrivere
+  // bisogna essere sul dettaglio, altrimenti il testo può finire nel form sbagliato.
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
   await page.getByRole('textbox', { name: 'Titolo' }).fill(renamed)
   await page.getByRole('button', { name: 'Salva' }).click()
   await expect(page.getByRole('heading', { level: 1, name: renamed })).toBeVisible()
